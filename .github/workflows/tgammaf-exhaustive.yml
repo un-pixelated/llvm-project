@@ -1,0 +1,57 @@
+name: tgammaf exhaustive
+permissions:
+  contents: read
+on:
+  push:
+    branches:
+      - tgammaf-exhaustive-ci
+
+jobs:
+  arm:
+    name: arm ${{ matrix.shard }}
+    runs-on: ubuntu-26.04-arm
+    container: 'ghcr.io/llvm/arm64v8/libc-ubuntu-26.04:latest@sha256:1a16216c5a907af87d8119ad8db49adff615a1fa7a3abacfba4e3f918023600c'
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps: &steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            libc
+            runtimes
+            cmake
+            llvm/cmake
+            llvm/utils
+            third-party
+      - name: Build
+        run: |
+          cmake -B build -S runtimes -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DLLVM_ENABLE_RUNTIMES=libc \
+            -DCMAKE_C_COMPILER=clang-24 \
+            -DCMAKE_CXX_COMPILER=clang++-24 \
+            -DLLVM_USE_LINKER=lld-24
+          ninja -C build libc.test.src.math.exhaustive.tgammaf_test.__build_only__
+      - name: Test
+        env:
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_COUNT: 20
+        run: |
+          nproc
+          time build/libc/test/src/math/exhaustive/libc.test.src.math.exhaustive.tgammaf_test.__build_only__
+
+  x86:
+    needs: arm
+    name: x86 ${{ matrix.shard }}
+    runs-on: ubuntu-26.04
+    container: 'ghcr.io/llvm/libc-ubuntu-26.04:latest@sha256:3e1b8bb36de5fd67099023a1ef19cd4028dc78bb8162cc7cd30838deebc46c72'
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps: *steps

@@ -22,6 +22,7 @@
 #include "utils/MPFRWrapper/MPFRUtils.h"
 
 #include <atomic>
+#include <cstdlib>
 #include <functional>
 #include <iostream>
 #include <mutex>
@@ -230,6 +231,14 @@ struct LlvmLibcExhaustiveMathTest
     int current_percent = -1;
     StorageType current_value = start;
     std::atomic<uint64_t> failed(0);
+    std::atomic<uint64_t> chunks_checked(0);
+    const char *shard_index_env = std::getenv("SHARD_INDEX");
+    const char *shard_count_env = std::getenv("SHARD_COUNT");
+    const uint64_t shard_index =
+        shard_index_env ? std::strtoull(shard_index_env, nullptr, 10) : 0;
+    const uint64_t shard_count =
+        shard_count_env ? std::strtoull(shard_count_env, nullptr, 10) : 1;
+    ASSERT_TRUE(shard_index < shard_count);
 
     for (int i = 0; i < n_threads; ++i) {
       thread_list.emplace_back([&, this]() {
@@ -249,6 +258,10 @@ struct LlvmLibcExhaustiveMathTest
               range_end = stop;
             }
             current_value = range_end;
+            if (static_cast<uint64_t>(range_begin - start) / Increment %
+                    shard_count !=
+                shard_index)
+              continue;
             int pc =
                 static_cast<int>(100.0 * (range_end - start) / (stop - start));
             if (current_percent != pc) {
@@ -264,6 +277,7 @@ struct LlvmLibcExhaustiveMathTest
 
           uint64_t failed_in_range = Checker::check(
               range_begin, range_end, extra_range_bounds..., rounding);
+          ++chunks_checked;
           if (failed_in_range > 0) {
             if (logged_ranges < LIBC_TEST_MAX_LOG_FAILURES_PER_THREAD) {
               ++logged_ranges;
@@ -288,6 +302,7 @@ struct LlvmLibcExhaustiveMathTest
     }
 
     std::cout << std::endl;
+    std::cout << "CHUNKS_CHECKED " << chunks_checked.load() << std::endl;
     std::cout << "Test " << ((failed > 0) ? "FAILED" : "PASSED") << std::endl;
     ASSERT_EQ(failed.load(), uint64_t(0));
   }
