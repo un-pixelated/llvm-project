@@ -42,7 +42,7 @@ jobs:
           SHARD_COUNT: 20
         run: |
           nproc
-          time build/libc/test/src/math/exhaustive/libc.test.src.math.exhaustive.tgammaf_test.__build_only__
+          build/libc/test/src/math/exhaustive/libc.test.src.math.exhaustive.tgammaf_test.__build_only__
 
   x86:
     needs: arm
